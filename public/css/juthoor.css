@@ -240,3 +240,10 @@ svg[data-lod="far"] .tree-card-bg{filter:none}
 @media(max-width:767.98px){.tree-display-label{flex-direction:column;align-items:stretch;gap:.15rem}.tree-display-label select{font-size:.8rem;min-width:145px}}
 
 @media(max-width:767.98px){.tree-app-toolbar .tree-display-primary{order:-1}}
+/* UX-P1.0 wrapped "blocks" chart: narrow hexagon cards in the style of printed family charts; attribute colors fill the card. */
+.tree-hex .tree-card-bg{fill:#fff8d9;stroke:#b9a45f;stroke-width:1.4;filter:drop-shadow(0 2px 4px rgba(22,63,50,.1))}
+.tree-hex.is-founder .tree-card-bg{fill:#fff1c2;stroke:var(--tree-gold);stroke-width:2.6}
+.tree-hex.is-ancestor_path .tree-card-bg{fill:#f4f8ef}
+.tree-hex.is-focus .tree-card-bg,.tree-hex.is-selected .tree-card-bg,.tree-hex:focus .tree-card-bg{stroke-width:3.5}
+.tree-hex .tree-name{font-size:13px}.tree-hex-founder{font:800 11px Cairo,Tahoma,sans-serif;fill:#7a5b1c;direction:rtl;pointer-events:none}
+.tree-hex .tree-expand-control circle{fill:#fff}

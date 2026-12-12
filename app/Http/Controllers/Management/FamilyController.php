@@ -69,7 +69,11 @@ class FamilyController extends Controller
                 'trees' => $request->user()->can('update', $familyModel),
                 default => $request->user()->canEditFamily($familyModel),
             },
-            'isAdmin' => auth()->user()->isSuperAdmin() || $role === FamilyMembership::ROLE_ADMIN,
+            'isAdmin' => match ($section) {
+                'members', 'invitations' => $request->user()->can('manageMembers', $familyModel),
+                'trees' => $request->user()->can('update', $familyModel),
+                default => $request->user()->isSuperAdmin() || $role === FamilyMembership::ROLE_ADMIN,
+            },
             'people' => ! $section || $section === 'people' ? $peopleQuery->paginate(15, ['*'], 'people_page')->withQueryString() : null,
             'relationships' => ! $section || $section === 'relationships' ? $tree->personRelationships()->with(['person', 'relatedPerson'])
                 ->when($section === 'relationships' && $request->filled('q'), fn ($query) => $query->where(fn ($query) => $query->whereHas('person', fn ($person) => $person->where('name_search', 'like', '%'.$normalizer->normalize((string) $request->query('q')).'%'))->orWhereHas('relatedPerson', fn ($person) => $person->where('name_search', 'like', '%'.$normalizer->normalize((string) $request->query('q')).'%'))))

@@ -61,10 +61,10 @@
   "sqlite_full": {
     "tool": "pest",
     "result": "failed",
-    "tests": 478,
-    "passed": 445,
-    "assertions": 4741,
-    "duration_ms": 157715,
+    "tests": 479,
+    "passed": 446,
+    "assertions": 4747,
+    "duration_ms": 146580,
     "failed": 33,
     "failed_tests": [
       "P\\Tests\\Feature\\AlQawasmehBranchTest::__pest_evaluable_anchor_parentage_root_source_checksums_and_duplicate_manifest_keys_block_without_changes",
@@ -106,10 +106,10 @@
   "postgresql_full": {
     "tool": "pest",
     "result": "failed",
-    "tests": 478,
-    "passed": 445,
-    "assertions": 4741,
-    "duration_ms": 254134,
+    "tests": 479,
+    "passed": 446,
+    "assertions": 4747,
+    "duration_ms": 260338,
     "failed": 33,
     "failed_tests": [
       "P\\Tests\\Feature\\AlQawasmehBranchTest::__pest_evaluable_anchor_parentage_root_source_checksums_and_duplicate_manifest_keys_block_without_changes",
@@ -151,30 +151,30 @@
   "sqlite_relevant": {
     "tool": "pest",
     "result": "passed",
-    "tests": 61,
-    "passed": 61,
-    "assertions": 383,
-    "duration_ms": 5838,
+    "tests": 62,
+    "passed": 62,
+    "assertions": 389,
+    "duration_ms": 3152,
     "failed_tests": [],
     "runtime_errors": []
   },
   "postgresql_relevant": {
     "tool": "pest",
     "result": "passed",
-    "tests": 61,
-    "passed": 61,
-    "assertions": 383,
-    "duration_ms": 16310,
+    "tests": 62,
+    "passed": 62,
+    "assertions": 389,
+    "duration_ms": 14982,
     "failed_tests": [],
     "runtime_errors": []
   },
   "new_cases_sqlite": {
     "tool": "pest",
     "result": "passed",
-    "tests": 11,
-    "passed": 11,
-    "assertions": 56,
-    "duration_ms": 910,
+    "tests": 12,
+    "passed": 12,
+    "assertions": 62,
+    "duration_ms": 1006,
     "failed_tests": [],
     "runtime_errors": []
   },
@@ -477,37 +477,37 @@
     {
       "role": "super",
       "status": 200,
-      "queries": 25,
+      "queries": 26,
       "html_bytes": 30900,
-      "milliseconds": 26.3
+      "milliseconds": 31.3
     },
     {
       "role": "admin",
       "status": 200,
       "queries": 75,
       "html_bytes": 32694,
-      "milliseconds": 24.4
+      "milliseconds": 25.2
     },
     {
       "role": "news-editor",
       "status": 200,
-      "queries": 53,
+      "queries": 55,
       "html_bytes": 17532,
-      "milliseconds": 12.5
+      "milliseconds": 13.4
     },
     {
       "role": "directory-moderator",
       "status": 200,
-      "queries": 42,
+      "queries": 44,
       "html_bytes": 16268,
-      "milliseconds": 9.9
+      "milliseconds": 10.5
     },
     {
       "role": "entity-editor",
       "status": 200,
-      "queries": 56,
+      "queries": 58,
       "html_bytes": 20964,
-      "milliseconds": 12.1
+      "milliseconds": 12.6
     }
   ],
   "resolved_verification_issues": [
@@ -534,7 +534,204 @@
       "test": "P\\Tests\\Feature\\DemoFixtureSeederTest::__pest_evaluable_demo_fixtures_are_synthetic_unpublished_isolated_from_real_families_and_idempotent"
     }
   ],
-  "files": [],
+  "files": [
+    {
+      "path": "app/Http/Controllers/Management/ChangeRequestController.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Http/Controllers/Management/CommunityContentController.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Http/Controllers/Management/CommunityEntityController.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Http/Controllers/Management/FamilyController.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Http/Controllers/Management/FamilyRoleController.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Http/Controllers/Management/RecordController.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Http/Controllers/SiteAdmin/DashboardController.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Providers/AppServiceProvider.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Services/Community/CommunityEntityAccess.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Services/Dashboards/AdministrationWorkspace.php",
+      "action": "new"
+    },
+    {
+      "path": "app/Services/Dashboards/FamilyDashboardService.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Services/Dashboards/SiteHealthService.php",
+      "action": "modified"
+    },
+    {
+      "path": "app/Support/MaintenanceTools.php",
+      "action": "modified"
+    },
+    {
+      "path": "docs/admin-ux-p0.9-baseline.json",
+      "action": "new"
+    },
+    {
+      "path": "docs/admin-ux-p0.9-baseline.md",
+      "action": "new"
+    },
+    {
+      "path": "docs/admin-ux-p0.9-results.json",
+      "action": "new"
+    },
+    {
+      "path": "docs/admin-ux-p0.9.md",
+      "action": "new"
+    },
+    {
+      "path": "docs/ai/project-map.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/development-progress.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/implementation-roadmap.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/project-audit.md",
+      "action": "modified"
+    },
+    {
+      "path": "public/css/admin-workspace.css",
+      "action": "new"
+    },
+    {
+      "path": "public/js/admin-workspace.js",
+      "action": "new"
+    },
+    {
+      "path": "resources/views/components/admin/empty-state.blade.php",
+      "action": "new"
+    },
+    {
+      "path": "resources/views/components/admin/navigation.blade.php",
+      "action": "new"
+    },
+    {
+      "path": "resources/views/components/admin/page-header.blade.php",
+      "action": "new"
+    },
+    {
+      "path": "resources/views/components/admin/stat-card.blade.php",
+      "action": "new"
+    },
+    {
+      "path": "resources/views/genealogy/tree.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/layouts/admin-shell.blade.php",
+      "action": "new"
+    },
+    {
+      "path": "resources/views/layouts/family-admin.blade.php",
+      "action": "new"
+    },
+    {
+      "path": "resources/views/layouts/management.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/layouts/platform-admin.blade.php",
+      "action": "new"
+    },
+    {
+      "path": "resources/views/management/changes/index.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/management/entities/content/index.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/management/entities/content/module-nav.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/management/entities/content/queue.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/management/entities/index.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/management/families/dashboard.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/management/families/show.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/management/partials/family-nav.blade.php",
+      "action": "deleted"
+    },
+    {
+      "path": "resources/views/management/partials/site-nav.blade.php",
+      "action": "deleted"
+    },
+    {
+      "path": "resources/views/management/roles/index.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/management/sections/members.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/management/sections/people.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "resources/views/site-admin/dashboard.blade.php",
+      "action": "modified"
+    },
+    {
+      "path": "tests/Browser/admin-p09.cjs",
+      "action": "new"
+    },
+    {
+      "path": "tests/Browser/fixtures/admin-p09.php",
+      "action": "new"
+    },
+    {
+      "path": "tests/Feature/AdministrationWorkspaceTest.php",
+      "action": "new"
+    },
+    {
+      "path": "tests/Feature/DemoFixtureSeederTest.php",
+      "action": "modified"
+    }
+  ],
   "quality": {
     "pint": "passed",
     "javascript_syntax": "passed",
@@ -545,6 +742,14 @@
     "deployment": false,
     "commits": false,
     "functional_phase_complete": true,
-    "experience_v3_release_ready": false
-  }
+    "experience_v3_release_ready": false,
+    "agent_commits": false
+  },
+  "file_index_basis": "Repository/worktree delta from baseline commit, including phase work committed externally during execution.",
+  "git_head_at_final_report": "0629fd56",
+  "git_status_captured_utc": "2026-10-28T22:56:15.707650+00:00",
+  "externally_observed_commits": [
+    "0629fd56 Update documentation for UX-P0.9 implementation and development progress",
+    "9b89cc6d feat: add admin workspace components and functionality"
+  ]
 }

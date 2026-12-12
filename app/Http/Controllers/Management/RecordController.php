@@ -39,7 +39,11 @@ class RecordController extends Controller
         $tree = app(SelectedFamilyTree::class)->resolve($family);
         $title = ['people' => 'الأشخاص', 'relationships' => 'العلاقات', 'branches' => 'الفروع', 'trees' => 'الأشجار', 'members' => 'الأعضاء', 'invitations' => 'الدعوات'][$section] ?? null;
         abort_unless($title, 404);
-        $isAdmin = auth()->user()->isSuperAdmin() || auth()->user()->roleFor($family) === 'admin';
+        $isAdmin = match ($section) {
+            'members', 'invitations' => auth()->user()->can('manageMembers', $family),
+            'trees' => auth()->user()->can('update', $family),
+            default => auth()->user()->isSuperAdmin() || auth()->user()->roleFor($family) === 'admin',
+        };
         $canEdit = match ($section) {
             'trees', 'members', 'invitations' => $isAdmin,
             'people' => auth()->user()->hasFamilyPermission($family, $mode === 'create' ? 'person.create' : 'person.edit-unpublished'),

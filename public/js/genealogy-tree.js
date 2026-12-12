@@ -14,9 +14,18 @@
     const panel = $('[data-person-panel]'), popover = $('[data-founder-popover]'), progress = $('[data-tree-progress]');
     const branchSelect = $('[data-branch-select]'), modeSelect = $('[data-focus-mode]');
     const displaySelect = $('[data-display-mode]'), ancestrySelect = $('[data-ancestry-layout]');
-    let displayMode = ['full', 'main_branches', 'sub_branches'].includes(new URLSearchParams(location.search).get('display')) ? new URLSearchParams(location.search).get('display') : 'full';
+    const layoutSelect = $('[data-layout-style]'), exploreSelect = $('[data-explore-depth]');
+    // UX-P1.0 defaults: the main fakhds outline, wrapped "blocks" chart and progressive exploration.
+    const DISPLAY_DEFAULT = 'main_branches', EXPLORE_VALUES = ['auto', '0', '1', '2', '3'];
+    const displayFrom = params => ['full', 'main_branches', 'sub_branches'].includes(params.get('display')) ? params.get('display') : DISPLAY_DEFAULT;
+    const applyPresentation = params => {
+        layoutSelect.value = params.get('layout') === 'rows' ? 'rows' : 'blocks';
+        exploreSelect.value = EXPLORE_VALUES.includes(params.get('explore')) ? params.get('explore') : 'auto';
+        ancestrySelect.value = params.get('ancestry') === 'compact' ? 'compact' : 'serpentine';
+    };
+    let displayMode = displayFrom(new URLSearchParams(location.search));
     displaySelect.value = displayMode;
-    if (new URLSearchParams(location.search).get('ancestry') === 'compact') ancestrySelect.value = 'compact';
+    applyPresentation(new URLSearchParams(location.search));
     const branchExpanded = new Set(), searchRevealed = new Set();
     let renderedIds = new Set(), scopedIds = new Set(), ancestryWidth = 0, previousStageWidth = stage.clientWidth;
     const ns = 'http://www.w3.org/2000/svg';
@@ -26,7 +35,7 @@
     const edgeClass = v => v === 'verified' ? 'is-verified' : v === 'sourced' ? 'is-sourced' : 'is-pending';
 
     let data = {nodes: [], edges: [], meta: {}}, idx = L.index([], []), attributes = new Map(), templates = {}, placeholder = '';
-    let collapsed = new Set(), expanded = new Set(), selected = null, view = {mode: 'full', focus: null};
+    let collapsed = new Set(), expanded = new Set(), selected = null, view = {mode: 'full', focus: null}, exploreId = null;
     let units = [], layout = {items: [], links: [], rects: new Map(), width: 0, height: 0}, visibleState = new Map();
     let scale = 1, x = 0, y = 0, mounted = new Map(), lod = 'near', drawQueued = false, moved = false;
     const pointers = new Map();
@@ -42,6 +51,15 @@
     const url = (key, id) => templates[key] ? templates[key].split(placeholder).join(String(id)) : null;
     const nodeOf = id => idx.byId.get(id);
     const state = active => [loading, empty, error].forEach(el => { el.hidden = el !== active; });
+    const blocks = () => layoutSelect.value === 'blocks';
+    // Progressive exploration applies to the whole-tree view; the explicit الأسلاف / الذرية views show their full scope.
+    const exploring = () => exploreSelect.value !== '0' && view.mode === 'full';
+    const branchRoot = () => Number(branchSelect?.selectedOptions[0]?.dataset.root || 0) || null;
+    const exploreFocus = () => exploring() && exploreId !== null && idx.byId.has(exploreId) ? exploreId : null;
+    const depthFor = id => exploreSelect.value === 'auto' ? (nodeOf(id)?.founder ? 2 : 1) : Number(exploreSelect.value);
+    const HEX = {card: 112, founder: 150, cut: 14};
+    // Narrow hexagon cards let the wrapped chart follow the stage width, including phones.
+    const chartWidth = () => blocks() ? Math.max(2 * HEX.card + 24, Math.min(1600, stage.clientWidth - 32)) : Math.max(640, Math.min(1600, stage.clientWidth));
 
     // ---- data ---------------------------------------------------------------------------------------------------
     async function loadAll() {
@@ -95,6 +113,14 @@
     }
     const cardHeights = new Map();
     function measure(node, kind) {
+        if (blocks()) {
+            const w = kind === 'founder' ? HEX.founder : HEX.card;
+            const nameLines = lines(node.name, w - 26, undefined, 4);
+            const hasChildren = (idx.children.get(node.id) || []).some(id => scopedIds.has(id));
+            const h = HEX.cut + 16 + (kind === 'founder' ? 18 : 0) + nameLines.length * 18 + (hasChildren ? 30 : 8) + HEX.cut;
+            cardHeights.set(node.id, {lines: nameLines, h});
+            return {w, h};
+        }
         const w = kind === 'founder' ? L.S.founder : L.S.card;
         const nameLines = lines(node.name, w - 28, kind === 'founder' ? '800 15px Cairo, Tahoma, sans-serif' : undefined);
         const chips = (node.attributes || []).length ? 26 : 0;
@@ -112,20 +138,32 @@
         const started = performance.now();
         const scope = L.visible(idx, {...view, ...branchSpec()});
         scopedIds = scope.ids;
-        const vis = L.displayVisible(idx, scope, displayMode, branchExpanded, collapsed, searchRevealed);
+        const focus = exploreFocus();
+        let vis;
+        if (focus !== null && scope.ids.has(focus)) vis = L.exploreVisible(idx, scope, focus, depthFor(focus));
+        else if (exploring()) {
+            // Outline: founders of the chosen filter; a scope without recorded founders shows two generations below its root.
+            vis = L.displayVisible(idx, scope, displayMode, new Set(), new Set(), new Set());
+            const root = branchRoot() || data.rootId;
+            if (displayMode !== 'full' && vis.ids.size === scope.ids.size && scope.ids.has(root)) vis = L.exploreVisible(idx, scope, root, 2);
+        } else vis = L.displayVisible(idx, scope, displayMode, branchExpanded, collapsed, searchRevealed);
+        app.dataset.exploreFocus = focus !== null && scope.ids.has(focus) ? String(focus) : '';
         renderedIds = vis.ids;
         visibleState = vis.state;
         app.dataset.visibleCount = String(vis.ids.size);
         app.dataset.activeDisplayMode = displayMode;
         const summary = $('[data-display-summary]');
-        if (summary) summary.textContent = `عرض ${vis.ids.size} من ${scope.ids.size} سجلًا ضمن النطاق المحدد`;
+        if (summary) summary.textContent = `عرض ${vis.ids.size} من ${scope.ids.size} سجلًا ضمن النطاق المحدد` + (exploring() ? ' · اضغط على فخذ أو اسم لإظهار ذريته وإخفاء ما بجانبه' : '');
         // Only a view's focus is kept as a full card; a selected chain member stays in its chain (highlighted).
         const keep = new Set([view.focus].filter(id => id !== null));
         const compact = ancestrySelect.value === 'compact';
         units = L.units(idx, vis, {collapsed, expanded, keep, compact});
         cardHeights.clear();
-        ancestryWidth = Math.max(640, Math.min(1600, stage.clientWidth));
-        layout = L.layout(idx, units, {measure, expanded, leafHeight: 58, compact, ancestryWidth, keep, scopeIds: scopedIds});
+        ancestryWidth = chartWidth();
+        // While exploring a focus, its ancestry is a single visible chain, so it is laid out as the serpentine path.
+        layout = L.layout(idx, units, {measure, expanded, leafHeight: 58, compact, ancestryWidth, keep, scopeIds: app.dataset.exploreFocus ? renderedIds : scopedIds, wrap: blocks() ? ancestryWidth : 0});
+        app.dataset.layoutStyle = layoutSelect.value;
+        updateExploreButtons();
         app.dataset.serpentineNodes = String(layout.items.filter(item => item.serpentine).length);
         // Right-to-left: mirror horizontally so the first child appears on the right.
         const W = layout.width;
@@ -227,6 +265,33 @@
         }
         return group;
     }
+    function drawHex(item) {
+        const node = nodeOf(item.id), founder = node.founder, measured = cardHeights.get(item.id) || {lines: [node.name]};
+        const attribute = attributes.get((node.attributes || [])[0]), w = item.w, h = item.h, cut = Math.min(HEX.cut, h / 4);
+        const ink = attribute ? `fill:${attribute.text_color}` : '';
+        const group = element('g', {transform: `translate(${item.x} ${item.y})`, class: `tree-node tree-card tree-hex ${founder ? 'is-founder founder-' + founder.kind : ''} ${stateClass(item.id)} v-${node.verification}`, 'data-id': item.id, 'data-generation': item.generation === undefined ? null : item.generation + 1, 'data-serpentine': item.serpentine ? '1' : '0', role: 'button', tabindex: '0',
+            'aria-label': `${node.name}${founder ? '، ' + founder.classification + (founder.branch ? ' ' + founder.branch : '') : ''}${attribute ? '، ' + attribute.label : ''}، ${VERIFICATION[node.verification] || 'غير موثق'}`});
+        group.append(element('title', {}, attribute ? `${node.name} — ${attribute.label}` : node.name));
+        group.append(element('polygon', {class: 'tree-card-bg', points: `${w / 2},0 ${w},${cut} ${w},${h - cut} ${w / 2},${h} 0,${h - cut} 0,${cut}`, style: attribute ? `fill:${attribute.color}` : ''}));
+        if (lod === 'far') return group;
+        let top = cut + 16;
+        if (founder) {
+            group.append(element('text', {class: 'tree-hex-founder', x: w / 2, y: top, 'text-anchor': 'middle', style: ink}, `★ ${lines(founder.branch || founder.classification, w - 30, '800 11px Cairo, Tahoma, sans-serif', 1)[0]}`));
+            top += 18;
+        }
+        const nameLines = lod === 'mid' ? measured.lines.slice(0, 1) : measured.lines;
+        nameLines.forEach((line, i) => group.append(element('text', {class: 'tree-name', x: w / 2, y: top + i * 18, 'text-anchor': 'middle', style: ink}, line)));
+        const metaY = top + measured.lines.length * 18;
+        if (lod === 'near') group.append(element('text', {class: `tree-meta v-${node.verification}`, x: w / 2, y: metaY - 2, 'text-anchor': 'middle', style: ink}, VERIFICATION[node.verification] || 'غير موثق'));
+        if ((idx.children.get(item.id) || []).some(id => scopedIds.has(id))) {
+            const open = !effectiveCollapsed(item.id);
+            const control = element('g', {'data-expand-id': item.id, class: 'tree-expand-control', role: 'button', tabindex: '0', 'aria-label': open ? 'طي ذرية ' + node.name : 'إظهار ذرية ' + node.name, 'aria-expanded': String(open)});
+            control.append(element('circle', {cx: w / 2, cy: metaY + 14, r: 10}));
+            control.append(element('text', {x: w / 2, y: metaY + 19, 'text-anchor': 'middle'}, open ? '−' : '+'));
+            group.append(control);
+        }
+        return group;
+    }
     function drawChain(item) {
         const group = element('g', {transform: `translate(${item.x} ${item.y})`, class: 'tree-chain', 'data-chain': item.key});
         group.append(element('rect', {class: 'tree-chain-bg', width: item.w, height: item.h, rx: 14}));
@@ -258,7 +323,7 @@
         });
         return group;
     }
-    const drawItem = item => item.kind === 'card' ? drawCard(item) : drawChain(item);
+    const drawItem = item => item.kind === 'card' ? (blocks() ? drawHex(item) : drawCard(item)) : drawChain(item);
 
     // ---- view state -----------------------------------------------------------------------------------------------
     function effectiveCollapsed(id) {
@@ -273,6 +338,11 @@
         transform();
     }
     function toggleBranch(id) {
+        if (exploring()) {
+            // Exploring: "+" focuses that person; "−" on the current focus steps back up to its father.
+            if (id === exploreFocus()) exploreUp(); else select(id);
+            return;
+        }
         const opening = effectiveCollapsed(id);
         keepAnchor(id, () => {
             if (opening) { collapsed.delete(id); branchExpanded.add(id); }
@@ -300,8 +370,9 @@
     }
     function select(id, {push = true, recenter = true} = {}) {
         if (!idx.byId.has(id)) return;
-        const changed = reveal(id);
+        let changed = reveal(id);
         selected = id;
+        if (exploring() && exploreId !== id) { exploreId = id; changed = true; }
         if (changed) relayout();
         else { mounted.forEach(group => group.remove()); mounted = new Map(); scheduleDraw(); }
         if (recenter || changed) center(id);
@@ -317,6 +388,20 @@
         relayout(); fit(mode === 'full' && selected !== null ? null : undefined);
         if (selected !== null) center(selected, 0.6);
         updateViewButtons(); pushHistory();
+    }
+    function exploreUp() {
+        const focus = exploreFocus(); if (focus === null) return;
+        const parent = idx.parent.get(focus);
+        if (parent !== undefined && scopedIds.has(parent)) { select(parent); return; }
+        exploreHome();
+    }
+    function exploreHome() {
+        exploreId = null; selected = null; panel.hidden = true;
+        relayout(); initialView(); updatePath(); updateViewButtons(); pushHistory();
+    }
+    function updateExploreButtons() {
+        const focus = exploreFocus();
+        app.querySelectorAll('[data-tree-action="explore-up"],[data-tree-action="explore-home"]').forEach(button => { button.disabled = focus === null; });
     }
     function updateViewButtons() {
         app.querySelectorAll('[data-view]').forEach(button => {
@@ -419,8 +504,11 @@
         const params = new URLSearchParams(location.search);
         selected !== null ? params.set('person', selected) : params.delete('person');
         view.mode !== 'full' ? params.set('view', view.mode) : params.delete('view');
-        displayMode === 'full' ? params.delete('display') : params.set('display', displayMode);
+        displayMode === DISPLAY_DEFAULT ? params.delete('display') : params.set('display', displayMode);
         ancestrySelect.value === 'compact' ? params.set('ancestry', 'compact') : params.delete('ancestry');
+        layoutSelect.value === 'rows' ? params.set('layout', 'rows') : params.delete('layout');
+        exploreSelect.value === 'auto' ? params.delete('explore') : params.set('explore', exploreSelect.value);
+        exploreFocus() !== null && exploreId !== selected ? params.set('focus', exploreId) : params.delete('focus');
         const next = `${location.pathname}?${params}`;
         if (next === `${location.pathname}${location.search}`) return;
         historyIndex++; historyDepth = historyIndex;
@@ -437,10 +525,11 @@
         const person = Number(new URLSearchParams(location.search).get('person') || 0);
         const params = new URLSearchParams(location.search);
         const mode = params.get('view') || 'full';
-        displayMode = ['main_branches', 'sub_branches'].includes(params.get('display')) ? params.get('display') : 'full';
+        displayMode = displayFrom(params);
         displaySelect.value = displayMode;
-        ancestrySelect.value = params.get('ancestry') === 'compact' ? 'compact' : 'serpentine';
+        applyPresentation(params);
         branchExpanded.clear(); collapsed.clear(); searchRevealed.clear();
+        exploreId = Number(params.get('focus') || 0) || null;
         if (person && idx.byId.has(person)) { selected = person; view = mode === 'full' ? {mode: 'full', focus: null} : {mode, focus: person}; relayout(); select(person, {push: false}); }
         else { selected = null; view = {mode: 'full', focus: null}; panel.hidden = true; relayout(); updatePath(); updateViewButtons(); }
     });
@@ -480,7 +569,9 @@
         if (action === 'zoom-in') zoom(1.3);
         if (action === 'zoom-out') zoom(1 / 1.3);
         if (action === 'fit') fit();
-        if (action === 'reset') { displayMode = 'full'; displaySelect.value = 'full'; ancestrySelect.value = 'serpentine'; branchExpanded.clear(); searchRevealed.clear(); collapsed.clear(); expanded.clear(); selected = null; view = {mode: 'full', focus: null}; panel.hidden = true; relayout(); initialView(); updatePath(); updateViewButtons(); pushHistory(); }
+        if (action === 'explore-up') exploreUp();
+        if (action === 'explore-home') exploreHome();
+        if (action === 'reset') { displayMode = DISPLAY_DEFAULT; displaySelect.value = DISPLAY_DEFAULT; applyPresentation(new URLSearchParams()); exploreId = null; branchExpanded.clear(); searchRevealed.clear(); collapsed.clear(); expanded.clear(); selected = null; view = {mode: 'full', focus: null}; panel.hidden = true; relayout(); initialView(); updatePath(); updateViewButtons(); pushHistory(); }
         if (action === 'back') history.back();
         if (action === 'forward') history.forward();
         if (action === 'fullscreen') {
@@ -548,19 +639,19 @@
     });
     $('[data-person-close]').addEventListener('click', () => { panel.hidden = true; selected = null; relayout(); updatePath(); updateViewButtons(); pushHistory(); });
     new ResizeObserver(() => {
-        const nextWidth = Math.max(640, Math.min(1600, stage.clientWidth));
+        const nextWidth = chartWidth();
         const becameVisible = previousStageWidth === 0 && stage.clientWidth > 0;
         previousStageWidth = stage.clientWidth;
         if (data.nodes.length && becameVisible) {
             relayout(); if (selected !== null) center(selected); else initialView();
         } else if (data.nodes.length && ancestryWidth && nextWidth !== ancestryWidth && ancestrySelect.value !== 'compact') {
-            keepAnchor(selected ?? data.rootId, () => {});
+            keepAnchor(exploreFocus() ?? selected ?? data.rootId, () => {});
         } else scheduleDraw();
     }).observe(stage);
 
     // ---- branch / mode ------------------------------------------------------------------------------------------------------
     [branchSelect, modeSelect].forEach(control => control?.addEventListener('change', () => {
-        view = {mode: 'full', focus: null}; collapsed.clear(); branchExpanded.clear(); searchRevealed.clear(); relayout();
+        view = {mode: 'full', focus: null}; exploreId = null; collapsed.clear(); branchExpanded.clear(); searchRevealed.clear(); relayout();
         if (selected !== null && !renderedIds.has(selected)) { selected = null; panel.hidden = true; updatePath(); }
         else if (selected !== null) updatePanel();
         initialView(); updateViewButtons();
@@ -570,10 +661,17 @@
         keepAnchor(selected ?? Number(branchSelect.selectedOptions[0]?.dataset.root || data.rootId), () => {
             displayMode = displaySelect.value; branchExpanded.clear(); collapsed.clear(); searchRevealed.clear();
             if (selected !== null) searchRevealed.add(selected);
+            // Changing the filter returns exploration to the outline of that filter.
+            if (exploring()) { exploreId = null; if (selected !== null && !L.displayVisible(idx, L.visible(idx, {...view, ...branchSpec()}), displayMode).ids.has(selected)) { selected = null; panel.hidden = true; updatePath(); } }
         });
         if (selected !== null) updatePanel(); pushHistory();
     });
     ancestrySelect.addEventListener('change', () => { keepAnchor(selected ?? data.rootId, () => expanded.clear()); pushHistory(); });
+    layoutSelect.addEventListener('change', () => { keepAnchor(exploreFocus() ?? selected ?? data.rootId, () => {}); pushHistory(); });
+    exploreSelect.addEventListener('change', () => {
+        keepAnchor(exploreFocus() ?? selected ?? data.rootId, () => { if (exploreSelect.value !== '0' && selected !== null) exploreId = selected; });
+        updateViewButtons(); pushHistory();
+    });
 
     // ---- search -----------------------------------------------------------------------------------------------------------
     const input = $('[data-tree-search]'), results = $('[data-tree-search-results]');
@@ -699,15 +797,16 @@
             return;
         }
         if (initialBranch) modeSelect.value = 'isolated';
-        relayout(); initialView(); updateViewButtons(); updateHistoryButtons();
         const params = new URLSearchParams(location.search);
+        exploreId = Number(params.get('focus') || 0) || null;
+        relayout(); initialView(); updateViewButtons(); updateHistoryButtons();
         const person = Number(params.get('person') || 0);
         if (person && idx.byId.has(person)) {
             const mode = params.get('view');
             if (mode === 'ancestors' || mode === 'descendants') { view = {mode, focus: person}; relayout(); }
             select(person, {push: false});
             history.replaceState({person, view: view.mode, index: 0}, '', location.href);
-        }
+        } else if (exploreFocus() !== null && layout.rects.has(exploreId)) center(exploreId, 0.6);
         const q = params.get('q');
         if (q && q.trim().length >= 2) { input.value = q.trim().slice(0, 80); input.dispatchEvent(new Event('input')); }
     }

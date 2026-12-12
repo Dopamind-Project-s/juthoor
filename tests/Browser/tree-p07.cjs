@@ -4,7 +4,9 @@ const fixture=JSON.parse(fs.readFileSync('/tmp/juthoor-tree-p07-fixture.json'));
 const checks=[],errors=[],metrics=[];let browser;
 async function check(name,action){await action();checks.push(name);console.log('PASS',name);}
 async function loaded(page){await page.waitForFunction(()=>document.querySelector('[data-tree-progress]')?.textContent.includes('اكتمل التحميل'));await page.waitForFunction(()=>document.querySelectorAll('.tree-node').length>0);assert.equal(await page.locator('[data-tree-error]').isVisible(),false);}
-async function visit(page,path){const response=await page.goto(base+path);assert.equal(response.status(),200);await loaded(page);}
+// UX-P1.0 made the fakhd outline, wrapped blocks and progressive exploration the defaults; these UX-P0.7 checks pin the earlier presentation explicitly.
+const p07=path=>{const url=new URL(path,base);if(!url.searchParams.has('display'))url.searchParams.set('display','full');if(!url.searchParams.has('explore'))url.searchParams.set('explore','0');if(!url.searchParams.has('layout'))url.searchParams.set('layout','rows');return url.pathname+url.search;};
+async function visit(page,path){const response=await page.goto(base+p07(path));assert.equal(response.status(),200);await loaded(page);}
 async function shot(page,name){await page.screenshot({path:`${output}/${name}.png`,fullPage:true});}
 async function mode(page,name){await page.locator('select[data-display-mode]').selectOption(name);await page.waitForFunction(value=>document.querySelector('[data-tree-app]').dataset.activeDisplayMode===value,name);await page.waitForTimeout(80);}
 async function count(page){return Number(await page.locator('[data-tree-app]').getAttribute('data-visible-count'));}
@@ -45,7 +47,7 @@ async function count(page){return Number(await page.locator('[data-tree-app]').g
     const before=await page.locator('[data-tree-viewport]').getAttribute('transform');const box=await page.locator('[data-tree-stage]').boundingBox();
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+80,box.y+box.height/2+30,{steps:5});await page.mouse.up();
     assert.notEqual(await page.locator('[data-tree-viewport]').getAttribute('transform'),before);
-    await page.locator('[data-tree-action=fit]').click();await page.locator('[data-tree-action=zoom-in]').click();await page.locator('[data-tree-action=reset]').click();assert.equal(await page.locator('select[data-display-mode]').inputValue(),'full');
+    await page.locator('[data-tree-action=fit]').click();await page.locator('[data-tree-action=zoom-in]').click();await page.locator('[data-tree-action=reset]').click();assert.equal(await page.locator('select[data-display-mode]').inputValue(),'main_branches');assert.equal(await page.locator('select[data-explore-depth]').inputValue(),'auto');
  });
  await check('mobile virtual canvas modes and touch controls do not overflow the page',async()=>{await page.setViewportSize({width:390,height:844});await visit(page,'/families/al-zoubi/tree/branches/al-qawasmeh?tree=main');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('[data-tree-action=zoom-in]').click();await shot(page,'after-mobile-qawasmeh');await mode(page,'sub_branches');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot(page,'after-mobile-sub-fakhds');
     const touch=await context.newCDPSession(page);await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true});const stage=await page.locator('[data-tree-stage]').boundingBox();

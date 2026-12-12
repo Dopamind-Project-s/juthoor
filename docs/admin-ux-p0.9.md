@@ -1,6 +1,6 @@
 # UX-P0.9 — Platform and family administration
 
-Implemented 2026-10-29. Starting state: `main` at `327d9c55`, clean. Laravel 13.31, PHP 8.3.6, Blade, Bootstrap/Cairo, native JavaScript. No dependency, database-schema, domain-host, authentication or permission-catalog change. No application database reset, production migration, deployment or Git commit.
+Implemented 2026-10-29. Starting state: `main` at `327d9c55`, clean. Laravel 13.31, PHP 8.3.6, Blade, Bootstrap/Cairo, native JavaScript. No dependency, database-schema, domain-host, authentication or permission-catalog change. No application database reset, production migration, deployment or Git commit by this agent.
 
 ## Baseline and disposition
 
@@ -32,7 +32,7 @@ The old `management/partials/site-nav.blade.php` and `family-nav.blade.php` were
 
 **إدارة منصة جذور** presents eight primary, database-backed statistics and an action center before maintenance tools. Families, memberships/users, scoped genealogy oversight, invitations, cross-family governance, domains, audited activity and operational health remain accessible. Supplemental account/audit/seed figures and maintenance settings are in secondary sections rather than dominating the first screen.
 
-There is no invented family-activation request count, platform settings module, analytics chart or unsupported reporting page. Family inactivity is not relabeled as an approval request. Existing family attention checks now filter and limit in SQL before hydration. User/family metrics use conditional aggregates. Maintenance-tool state is loaded once for the platform page; the platform shell no longer loads every family for an unused switcher. Activity and families remain paginated.
+There is no invented family-activation request count, platform settings module, analytics chart or unsupported reporting page. Family inactivity is not relabeled as an approval request. Existing family attention checks now filter and limit in SQL before hydration. User/family metrics use conditional aggregates. Maintenance-tool state is loaded once for the platform page; the platform shell no longer loads every family for an unused switcher. Activity and families remain paginated. Families without a primary tree link to existing scoped tree administration rather than a dashboard that cannot resolve a tree. A valid primary tree remains a prerequisite for the family workspace; normal family creation already creates one.
 
 Site-admin routes retain platform identity even when a controller passes a Family model to an edit view. Opening that model does not accidentally turn platform administration into the family's workspace.
 
@@ -64,7 +64,7 @@ The action center is composed of existing workflow counts and recipient-specific
 - **Family/entity hierarchy:** public ancestor/sibling context remains available; unmanageable unpublished siblings no longer appear in the entity index. News-only users receive module links rather than generic entity-edit/create buttons that would return 403. Founders and genealogy relations are not synthesized.
 - **Publishing:** shared module navigation checks the existing module policy. Content lists filter title/state and paginate 20 records. Linked records remain family scoped and subject to ownership/publication visibility, with a bounded related list. The review queue gets publication scopes directly from the existing CommunityEntityAccess domain service, then uses a paginated union of permitted modules/owners and hydrates only one page; no full-record queue load or per-record permission loop. P0.8 forms, previews, scheduling, media, consent and notices remain.
 - **Directory:** existing opt-in, affiliation, report, suspension and decision-history pages inherit the family frame. No contact details or professional claims were added to dashboard metrics; field consent remains in MemberDirectory.
-- **Membership/RBAC:** established role descriptions, family-scope labels, permission counts, existing assignment states and family-only effective permission explanations. Platform roles are not assignable in family forms. Assignment/self-escalation checks and installed roles are unchanged.
+- **Membership/RBAC:** Existing family policies now also drive legacy membership/tree form access flags; a custom membership-management grant is tested without settings, person-creation or role-assignment privileges. established role descriptions, family-scope labels, permission counts, existing assignment states and family-only effective permission explanations. Platform roles are not assignable in family forms. Assignment/self-escalation checks and installed roles are unchanged.
 - **Audit/recovery:** readable context and navigation to existing filtered logs/details/recovery. Reviewer-only and membership audit visibility still uses AuditLog's existing methods. No generic rollback or change to recorded history was introduced.
 - **General pages:** contextual headers, visible labels on person filters, consistent status/validation feedback, existing destructive confirmations, responsive table regions and actual empty states. The family management section controller now fetches only the selected section’s paginated lists; its legacy combined overview retains its bounded sections.
 
@@ -80,11 +80,11 @@ The local synthetic fixture records actual query/response samples in the results
 
 ## Verification and operation
 
-No new production migration is needed. The browser fixture was initialized with `migrate` on a newly created SQLite file, never by resetting an existing application database. It rejects a different database path, a non-local/testing environment or an already populated fixture family table.
+No new production migration is needed. The browser fixture was initialized with `migrate` on a newly created SQLite file, never by resetting an existing application database. It rejects a different database path, a non-local/testing environment or any existing family/user records.
 
 - `php artisan test --compact`: full suites on isolated SQLite and PostgreSQL 16; exact baseline/final names and counts are in [results JSON](admin-ux-p0.9-results.json).
-- `tests/Feature/AdministrationWorkspaceTest.php`: 11 new behavior cases for frames/branding, roles, switching, cross-family/entity denial, own review tasks, maintenance switches, filtering/pagination and mixed grants.
-- Relevant security/dashboard/RBAC/content-scope suite: 61 cases on each database.
+- `tests/Feature/AdministrationWorkspaceTest.php`: 12 new behavior cases for frames/branding, roles, switching, cross-family/entity denial, own review tasks, maintenance switches, filtering/pagination and mixed grants.
+- Relevant security/dashboard/RBAC/content-scope suite: 62 cases on each database.
 - `node tests/js/tree-layout.test.cjs`: 40 cases; new administration/browser JavaScript syntax checks also pass.
 - `tests/Browser/admin-p09.cjs`: 50 actual Chrome journeys, zero page errors; six actual before screenshots and final captures.
 - PHP formatted with Pint on changed files only. No test was removed, skipped or relaxed.
@@ -102,3 +102,44 @@ See [all screenshots and journey results](screenshots/ux-p0.9) and [baseline scr
 ## Readiness and limitations
 
 UX-P0.9 delivers the differentiated administration experience and retains existing domain behavior. Experience v3.0 public-release readiness remains conditional on resolving the 33 historical failures, especially visibility-policy reconciliation and protected source-file placement, plus the previously documented production-readiness work (backup/restore, monitoring and load verification). No deployed Hostinger session was accessed or verified. This phase does not certify the existing public privacy discrepancies as safe, activate domains, or claim that a green focused suite replaces the full baseline comparison.
+
+
+## Final validation totals
+
+| Verification | Actual result |
+|---|---|
+| Reproduced baseline SQLite | 432/467 passed; 35 failures |
+| Final full SQLite | **446/479 passed; 33 historical failures; 4,747 assertions; zero runtime errors** |
+| Final full PostgreSQL 16.15 | **446/479 passed; identical 33 failure names; 4,747 assertions; zero runtime errors** |
+| Directly relevant baseline defects fixed | 2 platform dashboard tests |
+| New failure names | **0** on either database |
+| Relevant administration/security/RBAC suite | **62/62** on each database |
+| Added workspace cases | **12/12**, 62 assertions; also included in both full runs |
+| Node tree-layout | **40/40** |
+| Chrome 147 | **50/50** journeys; zero page errors; actual desktop/mobile/role/isolation checks |
+| Quality | Pint, JavaScript syntax and whitespace checks passed |
+
+The local kernel sample loads the synthetic authenticated user before measurement and excludes network/TLS. It observed 26 platform queries, 75 family-administrator queries, 55 news-editor queries, 44 directory-moderator queries and 58 entity-editor queries. Runtime depends on concurrent regression load; raw times and HTML sizes are retained in the JSON. These measurements are not a production latency guarantee. The constant-query-count family test and database pagination remain the stronger scalability checks.
+
+## Changed-file index
+
+The JSON lists every modified/new/deleted source/document path and every screenshot. Main changes are:
+
+| Files / area | Purpose |
+|---|---|
+| `layouts/management`, `admin-shell`, `platform-admin`, `family-admin` | Stable entry point, distinct contexts, shared accessible frame |
+| `components/admin/*`, administration CSS/JS | Reusable navigation/header/stat/empty state; scoped tokens, drawer and table behavior |
+| `AdministrationWorkspace`, `CommunityEntityAccess` | Policy-driven presentation plus shared domain publication scopes used directly by the review queue |
+| Existing dashboard controllers/services and AppServiceProvider | Scoped data, action center, branding and bounded operational queries |
+| Existing Family/Record/Role controllers | Selected-section loading, canonical permission-aware membership/tree forms, effective-permission explanation |
+| Existing entity/content/change controllers and management views | Ownership-safe hierarchy, module links, filters, pagination and review context |
+| `genealogy/tree.blade.php` | Private-mode return link only; renderer/layout unchanged |
+| `MaintenanceTools` | Batched read of existing switches; enable/disable and audit semantics retained |
+| `AdministrationWorkspaceTest`, guarded fixture and Chrome script | New behaviors and actual role/family/mobile journeys |
+| `DemoFixtureSeederTest` | Explicit snapshot ordering; every row/field assertion preserved |
+| Two obsolete navigation partials | Removed after all runtime references migrated |
+| Audit/roadmap/progress, project map and phase reports | Current authority, baseline causes, verification and limits |
+
+**Status:** UX-P0.9 is implemented and verified relative to the reproduced baseline. No new regression was detected. The overall suite remains red because the 33 historical failures were retained; Experience v3.0 public-release approval remains blocked by the documented reconciliation/security/readiness work. No test was hidden or suppressed, and no production operation was performed.
+
+Git-state note: HEAD advanced externally from `327d9c55` during execution (final observed `0629fd56`). Existing commits were preserved; this agent issued no commit/push/merge/tag commands. The changed-file index compares the entire phase to its original baseline rather than listing only the remaining dirty files.

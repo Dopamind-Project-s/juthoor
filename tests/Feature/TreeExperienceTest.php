@@ -137,7 +137,7 @@ test('the fakhd tree uses the BranchFocusService path and keeps every eligible a
     $service = collect(app(BranchFocusService::class)->getBranchFocus($this->branch->id, 'isolated')['nodes'])->whereIn('state', ['ancestor_path', 'branch_root'])->map(fn ($node) => $node['person']->id)->sort()->values()->all();
     expect($path)->toBe($service)->and($path)->toHaveCount(10)->toContain($this->root->id, $this->junction->id, $this->founder->id);
     // The full tree page links back from the fakhd and offers the new controls.
-    expect($html)->toContain('الشجرة الجامعة كاملة')->toContain('data-tree-action="fullscreen"')->toContain('data-view="ancestors"')->toContain('tree-layout.js');
+    expect($html)->toContain('الشجرة الجامعة كاملة')->toContain('data-tree-action="fullscreen"')->toContain('data-view="ancestors"')->toContain('tree-layout.js')->toContain('data-layout-style')->toContain('data-explore-depth')->toContain('data-tree-action="explore-up"');
     // The person page opens the tree on that person.
     $this->get(route('genealogy.person', ['sheen', $this->founder->id]))->assertOk()->assertSee('person='.$this->founder->id, false)->assertSee('view=ancestors', false);
     // An unpublished branch has no public fakhd tree.

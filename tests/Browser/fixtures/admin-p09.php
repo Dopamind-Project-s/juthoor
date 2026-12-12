@@ -16,11 +16,12 @@ use App\Services\Community\CommunityContentService;
 use App\Services\Portal\PortalSettings;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/../../../vendor/autoload.php';
 $app = require __DIR__.'/../../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
-if (! app()->environment(['local', 'testing']) || config('database.connections.sqlite.database') !== '/tmp/juthoor-admin-p09.sqlite' || Family::query()->exists()) {
+if (! app()->environment(['local', 'testing']) || DB::connection()->getDriverName() !== 'sqlite' || DB::connection()->getDatabaseName() !== '/tmp/juthoor-admin-p09.sqlite' || Family::query()->exists() || User::query()->exists()) {
     throw new RuntimeException('Requires a new empty isolated UX-P0.9 SQLite fixture database.');
 }
 app(RolePermissionSeeder::class)->run();

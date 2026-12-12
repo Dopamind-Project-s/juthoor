@@ -351,3 +351,58 @@ test('display modes do not mistake a hidden ordinary sibling for a genuinely sin
         if(mode==='sub_branches') assert.ok(result.rects.get(7).y<result.rects.get(9).y);
     }
 });
+
+// ---- UX-P1.0 progressive exploration and wrapped "blocks" presentation ----------------------------------------------
+const overlaps = items => items.some((a, i) => items.slice(i + 1).some(b => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
+
+test('exploration shows the focus, its ancestry and limited descendants, hiding siblings', () => {
+    // chain 1..5, person 5 has children 6,10,14 each with 3 children.
+    const graph = shape({chain: 5, fan: 3, grand: 3});
+    const idx = L.index(graph.nodes, graph.edges), scope = L.visible(idx, {});
+    const one = L.exploreVisible(idx, scope, 6, 1);
+    assert.deepEqual([...one.ids].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert.equal(one.state.get(6), 'focus'); assert.equal(one.state.get(5), 'ancestor_path'); assert.equal(one.state.get(7), 'branch_descendant');
+    const two = L.exploreVisible(idx, scope, 5, 2);
+    assert.equal(two.ids.size, graph.nodes.length);
+    assert.equal(L.exploreVisible(idx, scope, 5, 1).ids.size, 8);
+    assert.equal(L.exploreVisible(idx, scope, 999, 1).ids.size, 0);
+    // Exploration never reveals people outside the scope.
+    const limited = {ids: new Set([1, 2, 3, 4, 5, 6, 7]), state: new Map()};
+    assert.deepEqual([...L.exploreVisible(idx, limited, 5, 2).ids].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7]);
+});
+
+test('explored ancestry is laid out as the serpentine path above the focus', () => {
+    const graph = shape({chain: 12, fan: 4, grand: 2});
+    const idx = L.index(graph.nodes, graph.edges), scope = L.visible(idx, {});
+    const vis = L.exploreVisible(idx, scope, 12, 1);
+    const result = L.layout(idx, L.units(idx, vis), {scopeIds: vis.ids, wrap: 700});
+    assert.equal(result.rects.size, vis.ids.size);
+    assert.equal(result.items.filter(item => item.serpentine).length, 11);
+    assert.ok(result.rects.get(13).y > result.rects.get(12).y);
+});
+
+test('wrapped blocks keep every child below its father, never overlap and stay within the requested width', () => {
+    const graph = shape({chain: 3, fan: 14, grand: 5});
+    const idx = L.index(graph.nodes, graph.edges);
+    const vis = L.visible(idx, {});
+    const measure = node => ({w: node.founder ? 150 : 112, h: 90});
+    const wide = L.layout(idx, L.units(idx, vis), {measure});
+    const wrapped = L.layout(idx, L.units(idx, vis), {measure, wrap: 1200});
+    assert.equal(wrapped.rects.size, graph.nodes.length);
+    assert.ok(wrapped.width <= 1200 + L.S.lane * 3, `width ${wrapped.width}`);
+    assert.ok(wrapped.width < wide.width);
+    assert.ok(!overlaps(wrapped.items));
+    for (const [child, father] of idx.parent) assert.ok(wrapped.rects.get(child).y > wrapped.rects.get(father).y);
+    // Later bands are reached through a side spine with a per-target bar.
+    const spine = wrapped.links.filter(link => link.spineX !== undefined);
+    assert.ok(spine.length > 0);
+    spine.forEach(link => link.to.forEach(target => assert.ok(target.barY < target.y && target.barY > link.barY)));
+});
+
+test('wrapped blocks work with the optional compact ancestry', () => {
+    const graph = shape({chain: 12, fan: 10, grand: 3});
+    const idx = L.index(graph.nodes, graph.edges), vis = L.visible(idx, {});
+    const result = L.layout(idx, L.units(idx, vis), {compact: true, wrap: 900, measure: () => ({w: 112, h: 90})});
+    assert.ok(result.items.some(item => item.kind === 'chain'));
+    assert.ok(!overlaps(result.items));
+});

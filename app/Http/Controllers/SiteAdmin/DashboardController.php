@@ -31,7 +31,7 @@ class DashboardController extends Controller
 
         return view('site-admin.dashboard', [
             'adminWorkspace' => $workspace,
-            'families' => Family::query()->withCount(['familyTrees', 'users'])->orderBy('name_ar')->paginate(10, ['*'], 'families_page')->withQueryString(),
+            'families' => Family::query()->with('primaryTree:id,family_id')->withCount(['familyTrees', 'users'])->orderBy('name_ar')->paginate(10, ['*'], 'families_page')->withQueryString(),
             'auditLogs' => AuditLog::query()->when(! $toolStates['audit_viewer'], fn ($query) => $query->whereRaw('1 = 0'))->with(['family', 'user'])->latest()->paginate(15, ['*'], 'audit_page')->withQueryString(),
             'checks' => $toolStates['diagnostics'] ? $health->checks() : $health->overviewChecks($statistics),
             'maintenanceTools' => collect(MaintenanceTools::LABELS)->map(fn ($label, $name) => ['label' => $label, 'enabled' => $toolStates[$name]]),

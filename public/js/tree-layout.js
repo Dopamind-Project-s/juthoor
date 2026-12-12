@@ -3,13 +3,15 @@
  * Default: individually visible serpentine root ancestry, followed by iterative subtree-width-aware generation rows.
  * Siblings never wrap. Founder metadata controls expansion boundaries, never a person's genealogical generation.
  * Optional compact presentation folds ancestry only; descendant rows never wrap in either presentation.
+ * UX-P1.0 adds opt-in progressive exploration (exploreVisible) and an opt-in wrapped "blocks" presentation
+ * (layout option wrap): a parent's children fill bands no wider than wrap, each band below the previous band's subtrees.
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory();
     else root.JuthoorTreeLayout = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
-    const S = {card: 212, founder: 272, chain: 248, gapX: 24, gapY: 52, row: 30, chainHead: 34, fold: 9, foldKeep: 3, ancestryWidth: 1400};
+    const S = {card: 212, founder: 272, chain: 248, gapX: 24, gapY: 52, row: 30, chainHead: 34, fold: 9, foldKeep: 3, ancestryWidth: 1400, lane: 18};
     const CHAIN_MIN = 3;
 
     /** Parents and ordered children from the edges (one primary father per person; edges in id order). */
@@ -73,6 +75,46 @@
         });
         ids.forEach(id => { if (!state.has(id)) state.set(id, 'visible'); });
         return {ids, state};
+    }
+
+    /**
+     * Progressive exploration: the focus, its in-scope ancestry and `depth` generations of its descendants.
+     * Siblings and cousins of the focus are hidden; nothing is hidden from the scope itself (privacy stays server-side).
+     */
+    function exploreVisible(idx, scope, focus, depth = 1) {
+        const ids = new Set(), state = new Map();
+        if (focus === null || focus === undefined || !scope.ids.has(focus)) return {ids, state};
+        pathTo(idx, focus).forEach(id => { if (scope.ids.has(id)) { ids.add(id); state.set(id, 'ancestor_path'); } });
+        let level = [focus];
+        for (let generation = 0; generation < depth && level.length; generation++) {
+            const next = [];
+            for (const id of level) for (const child of idx.children.get(id) || []) {
+                if (scope.ids.has(child) && !ids.has(child)) { ids.add(child); state.set(child, 'branch_descendant'); next.push(child); }
+            }
+            level = next;
+        }
+        state.set(focus, 'focus');
+        return {ids, state};
+    }
+
+    /** Wrapped footprints: children fill bands no wider than maxW; a side lane carries the connector to later bands. */
+    function wrapBoxes(head, dimensions, maxW) {
+        const boxes = new Map(), order = [], stack = [head];
+        while (stack.length) { const unit = stack.pop(); order.push(unit); unit.children.forEach(child => stack.push(child)); }
+        for (let i = order.length - 1; i >= 0; i--) {
+            const unit = order[i], own = dimensions.get(unit), bands = [];
+            let band = null;
+            for (const child of unit.children) {
+                const box = boxes.get(child), width = band && band.units.length ? band.w + S.gapX + box.w : box.w;
+                if (!band || (band.units.length && width > maxW)) { band = {units: [], w: 0, h: 0}; bands.push(band); }
+                band.w = band.units.length ? band.w + S.gapX + box.w : box.w;
+                band.h = Math.max(band.h, box.h); band.units.push(child);
+            }
+            const lane = bands.length > 1 ? S.lane : 0;
+            const content = bands.reduce((max, item) => Math.max(max, item.w), 0);
+            boxes.set(unit, {w: Math.max(own.w, lane + content), h: own.h + bands.reduce((sum, item) => sum + S.gapY + item.h, 0), bands, lane});
+        }
+        return boxes;
     }
 
     const visibleChildren = (idx, ids, id) => (idx.children.get(id) || []).filter(child => ids.has(child));
@@ -223,14 +265,14 @@
         result.links = result.links.filter(link => !prefixParents.has(link.fromId));
         for (const link of result.links) {
             const delta = deltas.get(link.fromId) || 0;
-            link.from.y += delta; link.barY += delta; link.to.forEach(target => { target.y += delta; });
+            link.from.y += delta; link.barY += delta; link.to.forEach(target => { target.y += delta; if (target.barY !== undefined) target.barY += delta; });
         }
         result.links.push(...extraLinks);
         result.items = result.items.filter(item => !removed.has(item.id)).concat(extra);
         const minX = result.items.reduce((min, item) => Math.min(min, item.x), 0);
         if (minX < 0) {
             result.items.forEach(item => { item.x -= minX; }); result.rects.forEach(rect => { rect.x -= minX; });
-            result.links.forEach(link => { link.from.x -= minX; link.to.forEach(target => { target.x -= minX; }); });
+            result.links.forEach(link => { link.from.x -= minX; if (link.spineX !== undefined) link.spineX -= minX; link.to.forEach(target => { target.x -= minX; }); });
         }
         result.width = result.items.reduce((max, item) => Math.max(max, item.x + item.w), 0);
         result.height = result.items.reduce((max, item) => Math.max(max, item.y + item.h), 0);
@@ -270,10 +312,12 @@
             const rows = Math.ceil(chain.length / columns);
             const prefixWidth = Math.min(chain.length, columns) * (maxW + S.gapX) - (chain.length ? S.gapX : 0);
             const prefixHeight = rows ? rows * (maxH + S.gapY) - S.gapY : 0;
-            const hierarchyWidth = hierarchy.length ? widths.get(head) : 0;
+            const boxes = options.wrap && hierarchy.length ? wrapBoxes(head, dimensions, Math.max(S.card, options.wrap)) : null;
+            const hierarchyWidth = hierarchy.length ? (boxes ? boxes.get(head).w : widths.get(head)) : 0;
             const prefixLast = chain.length ? chain.length - 1 : 0;
             const lastRow = Math.floor(prefixLast / columns), lastColumn = lastRow % 2 ? columns - 1 - prefixLast % columns : prefixLast % columns;
-            const prefixOffset = hierarchy.length && chain.length ? hierarchyWidth / 2 - (lastColumn * (maxW + S.gapX) + maxW / 2) : 0;
+            const headCenter = boxes ? boxes.get(head).lane + (hierarchyWidth - boxes.get(head).lane) / 2 : hierarchyWidth / 2;
+            const prefixOffset = hierarchy.length && chain.length ? headCenter - (lastColumn * (maxW + S.gapX) + maxW / 2) : 0;
             const minX = Math.min(0, prefixOffset), componentWidth = Math.max(hierarchyWidth, prefixOffset + prefixWidth) - minX;
             const origin = forestLeft - minX;
             const add = (unit, x, y, generation, serpentine = false) => {
@@ -302,7 +346,33 @@
             });
             const levelY = [chain.length ? prefixHeight + S.gapY : 0];
             for (let i = 1; i < levelHeights.length; i++) levelY[i] = levelY[i - 1] + levelHeights[i - 1] + S.gapY;
-            if (hierarchy.length) {
+            if (hierarchy.length && boxes) {
+                const place = [{unit: head, left: origin, top: levelY[0], depth: 0}];
+                for (let i = 0; i < place.length; i++) {
+                    const {unit, left, top, depth} = place[i], own = dimensions.get(unit), box = boxes.get(unit);
+                    const centerX = left + box.lane + (box.w - box.lane) / 2;
+                    const item = add(unit, Math.max(left, centerX - own.w / 2), top, depth + chain.length);
+                    const from = {x: item.x + item.w / 2, y: top + own.h};
+                    let bandTop = top + own.h + S.gapY;
+                    const firstBar = bandTop - S.gapY / 2;
+                    box.bands.forEach((band, b) => {
+                        let childLeft = left + box.lane + (box.w - box.lane - band.w) / 2;
+                        const targets = [];
+                        for (const child of band.units) {
+                            const childBox = boxes.get(child), childOwn = dimensions.get(child);
+                            const childCenter = childLeft + childBox.lane + (childBox.w - childBox.lane) / 2;
+                            targets.push({id: child.id, x: Math.max(childLeft, childCenter - childOwn.w / 2) + childOwn.w / 2, y: bandTop, barY: bandTop - S.gapY / 2, verification: idx.edgeOf.get(child.id)?.verification});
+                            place.push({unit: child, left: childLeft, top: bandTop, depth: depth + 1}); childLeft += childBox.w + S.gapX;
+                        }
+                        links.push(b ? {fromId: unit.id, from: {...from}, to: targets, barY: firstBar, spineX: left + box.lane / 2, band: b} : {fromId: unit.id, from: {...from}, to: targets, barY: firstBar});
+                        bandTop += band.h + S.gapY;
+                    });
+                }
+                if (chain.length) {
+                    const prev = rects.get(chain.at(-1).id), next = rects.get(head.id);
+                    links.push({fromId: chain.at(-1).id, from: {x: prev.x + prev.w / 2, y: prev.y + prev.h}, to: [{id: head.id, x: next.x + next.w / 2, y: next.y, verification: idx.edgeOf.get(head.id)?.verification}], barY: prefixHeight + S.gapY / 2});
+                }
+            } else if (hierarchy.length) {
                 const place = [{unit: head, left: origin, depth: 0}];
                 for (let i = 0; i < place.length; i++) {
                     const {unit, left, depth} = place[i], own = dimensions.get(unit), width = widths.get(unit);
@@ -327,5 +397,5 @@
         return {items, links, rects, width: Math.max(0, forestLeft - S.gapX * 2), height};
     }
 
-    return {S, CHAIN_MIN, index, pathTo, descendants, visible, displayVisible, units, chainRows, layout, chainOf, placedIds};
+    return {S, CHAIN_MIN, index, pathTo, descendants, visible, displayVisible, exploreVisible, units, chainRows, layout, chainOf, placedIds};
 });

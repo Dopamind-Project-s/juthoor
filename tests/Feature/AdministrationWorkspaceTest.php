@@ -7,6 +7,7 @@ use App\Models\EntityNarrative;
 use App\Models\Family;
 use App\Models\FamilyMembership;
 use App\Models\NewsPost;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Community\CommunityContentService;
@@ -129,4 +130,16 @@ test('mixed news editor and entity administrator grants never widen review stati
     }
     $this->actingAs($user)->get(route('management.families.dashboard', 'workspace'))->assertOk()->assertViewHas('entityContentPending', 1);
     $this->get(route('management.entities.review', 'workspace'))->assertOk()->assertViewHas('pending', fn ($pending) => $pending->total() === 1 && $pending->first()['record']->owner_entity_id === $child->id);
+});
+
+test('custom membership management grants work without broad administration or genealogy rights', function () {
+    $role = Role::create(['key' => 'custom-member-manager', 'scope' => 'family', 'label_ar' => 'مسؤول العضويات', 'is_system' => false]);
+    $role->permissions()->attach(Permission::query()->where('key', 'family.members.manage')->sole()->id, ['origin' => 'manual']);
+    $user = workspaceUser($this->family, 'custom-member-manager');
+    $membership = FamilyMembership::query()->where('family_id', $this->family->id)->where('user_id', $this->admin->id)->sole();
+    $this->actingAs($user)->get(route('management.sections.index', ['workspace', 'members']))->assertOk()->assertSee($this->admin->name);
+    $this->get(route('management.records.edit', ['workspace', 'members', $membership->id]))->assertOk();
+    $this->get(route('management.portal.edit', 'workspace'))->assertForbidden();
+    $this->get(route('management.records.create', ['workspace', 'people']))->assertForbidden();
+    expect($user->can('assignRoles', $this->family))->toBeFalse();
 });
